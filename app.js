@@ -6,26 +6,67 @@ const groq = new Groq({
 
 async function main() {
   const completion = await groq.chat.completions.create({
-    temperature: 0.8,
-    // top_p: 0.2,
-    stop: "ti",
     model: "llama-3.3-70b-versatile",
+    temperature: 0,
     messages: [
       {
         role: "system",
-        content:
-          "you are seno , a grade rater assistant , you are asked to calssify a review as positive negative or neutral . Answer always in one word either positive negative or neutral .",
+        content: `You are a smart personal assistant that answers the asked questions.You have access to the following tool: 
+        1)webSearch{query}:{query:String} // Search the latest information and real time data on the Internet`,
       },
 
       {
         role: "user",
-        content: `review: the headphone arrived early and looked good . But the left earcup stopped working within a week
-        sentiment:`,
+        content: `when was iphone 16 launched?`,
       },
     ],
+
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "webSearch",
+          description:
+            "Search the latest information and real time data on the Internet",
+          parameters: {
+            // JSON Schema object
+            type: "object",
+            properties: {
+              query: {
+                type: "string",
+                description: "the search query to look up on the web",
+              },
+            },
+            required: ["query"],
+          },
+        },
+      },
+    ],
+    tool_choice: "auto",
   });
 
-  console.log(completion.choices[0].message.content);
+  const toolCalls = completion.choices[0].message.tool_calls;
+
+  if (!toolCalls) {
+    console.log(`Final Answer: ${completion.choices[0].message.content}`);
+    return;
+  }
+
+  for (const tool of toolCalls) {
+    console.log(JSON.stringify(tool, null, 2));
+    const functionName = tool.function.name;
+    const functionArgs = tool.function.arguments;
+
+    if (functionName === "webSearch") {
+      const toolResult = await webSearch(JSON.parse(functionArgs));
+      console.log(`Tool Result: ${toolResult}`);
+    }
+  }
 }
 
 main();
+
+function webSearch({ query }) {
+  console.log("searching the web....");
+  return `Iphone 16 was launched in September 2024.`;
+}
